@@ -1,0 +1,115 @@
+# SPEC: Tsumaru — full-stack Atsumaru (atsu.moe) clone
+
+STATUS: draft
+BUCKET: heavy (auth + persistent user data + third-party scraping)
+DATE: 2026-08-20
+
+## 0. Decisions already made (interview)
+
+| Topic | Decision |
+|---|---|
+| Content source | **WeebCentral** via reverse-engineered HTMX endpoints (primary); **MangaDex** official API as second adapter (metadata/covers/non-EN). Pluggable `Source` adapter interface so more sites can be added. |
+| DB | **SQLite now** (better-sqlite3) through **Drizzle ORM**; schema kept Postgres-compatible; `docker-compose.yml` for Postgres shipped but not verified (Docker not installed here). |
+| Auth | Email + password, argon2id hashes, httpOnly cookie sessions (30 days, sliding). No email verify / reset in v1. |
+| v1 features | Home, browse/search, manga detail, chapter reader, bookmarks, history + reading progress ("Continue Reading"), comments (manga + chapter), custom lists (public/private), theme switcher (slate/midnight/dusk/graphite/plum/ash/jade). |
+| Look | Close visual clone of atsu.moe's structure/palette; own name **Tsumaru**, own logo — no copied assets. |
+| Verification | Vitest API integration tests + one Playwright smoke flow. |
+
+### Verified WeebCentral endpoints (2026-08-20, plain fetch + browser UA, no Cloudflare)
+
+| Need | Endpoint |
+|---|---|
+| Hot/trending | `GET /hot-series?sort=weekly_views\|monthly_views\|total_views` |
+| Latest / recently added | `GET /latest-updates/{page}`, `GET /recently-added/{page}` |
+| Browse/search | `GET /search/data?limit=32&offset=0&text=&sort=Popularity&order=Descending&official=Any&display_mode=Full+Display` (+ genre/status params) |
+| Quick search | `POST /search/simple?location=main` form `text=` |
+| Series | `GET /series/{id}/{slug}` |
+| Chapters | `GET /series/{id}/full-chapter-list` (One Piece → 1190) |
+| Pages | `GET /chapters/{id}/images?is_prev=False&current_page=1&reading_style=long_strip` + `HX-Request: true` → `<img src>` on `scans-hot.planeptune.us` (200 with or without Referer) |
+
+## 1. Done-condition
+
+All true on a fresh clone with `npm install && npm run dev`:
+
+1. `http://localhost:5173/` shows Home with rows **Trending**, **Popular**, **Recently Updated**, **Recently Added**, each filled with real WeebCentral series cards (cover, title, latest chapter). Logged-in users with progress also see **Continue Reading**.
+2. `/browse/trending|popular|recently-updated|recently-added|top-rated` paginated grids; `/search?q=one piece` returns WeebCentral results; filters: genre, status, sort.
+3. `/manga/:sourceId/:mangaId` shows cover, title, alt titles, author, status, tags, description, bookmark button, full chapter list (One Piece → ≥1000 chapters), comments.
+4. `/read/:sourceId/:chapterId` renders all page images of the chapter (proxied through our API), long-strip and paged modes, prev/next chapter, progress saved on page change when logged in.
+5. `/login`, `/register`: a logged-out user hitting `/bookmarks`, `/history`, `/lists` is redirected to `/login?next=…` and lands back after login; session survives reload and server restart.
+6. `/bookmarks` lists bookmarked series; `/history` lists read chapters newest-first with continue links; `/lists` create/edit/delete lists, add/remove manga; public lists viewable logged-out at `/list/:id`.
+7. Comments: logged-in users post/delete own comments on manga and chapter pages; logged-out see them read-only.
+8. Theme switcher in the nav persists across reloads (localStorage) and applies the 7 named palettes.
+9. If WeebCentral is unreachable, pages render an error state (not a crash) and MangaDex-sourced content still works.
+
+## 2. Verification
+
+**Command:** `npm test` (vitest in `apps/api` against a temp SQLite file, source adapters parsed from recorded HTML fixtures) then `npm run test:e2e` (Playwright against real servers + real WeebCentral).
+
+**Expected:**
+- Vitest all green; suites: `auth` (register/login/logout/session), `bookmarks`, `history+progress`, `comments`, `lists`, `sources/weebcentral` parser (fixtures), `sources/mangadex` mapper.
+- Playwright `smoke.spec.ts`: register → search "one piece" → open series → open first chapter → ≥1 image with naturalWidth > 0 → bookmark → `/bookmarks` shows it → `/history` shows chapter → logout → `/bookmarks` redirects to login. Output `1 passed`.
+- `npm run check:sources` hits live WeebCentral + MangaDex and prints per-endpoint OK/FAIL — the scraper-broke detector.
+
+**Not covered by this:** visual fidelity to atsu.moe (manual eyeball), Postgres path, load/perf, mobile beyond basic responsiveness, WeebCentral rate-limit behaviour under sustained use.
+
+## 3. Blast radius
+
+New monorepo layout in `D:\code\my-ts-app` (replaces the hello-world scaffold):
+
+```
+package.json               npm workspaces; root scripts dev / test / test:e2e / check:sources
+apps/api/                  Hono on Node 24, Drizzle + better-sqlite3, zod
+  src/index.ts             server bootstrap (PORT 3001)
+  src/db/                  schema.ts, client.ts, migrate.ts, drizzle/ migrations
+  src/auth/                argon2id, sessions, cookie middleware
+  src/routes/              auth, browse, search, manga, reader (image proxy), bookmarks, history, lists, comments, sources
+  src/sources/             Source interface, registry, weebcentral/, mangadex/, cache
+  test/                    vitest + fixtures/ (recorded HTML)
+apps/web/                  Vite + React 19 + TS, React Router, TanStack Query, Tailwind
+  src/pages/               Home, Browse, Search, Manga, Reader, Login, Register, Bookmarks, History, Lists, List, NotFound
+  src/components/          Nav, SeriesCard, Row, ChapterList, ReaderControls, ThemeSwitcher, CommentThread
+  src/themes.css           7 palettes as CSS vars on [data-theme]
+e2e/                       Playwright config + smoke.spec.ts
+docker-compose.yml         Postgres 16 (unverified here)
+specs/atsumaru-clone.md    this file
+```
+
+**DB tables:** users, sessions, bookmarks, reading_progress, history, lists, list_items, comments, source_cache.
+
+**Must not change:** nothing outside `D:\code\my-ts-app`. No global installs. No writes to WeebCentral/MangaDex (read-only GETs + the simple-search POST).
+
+## 4. Disconfirming result
+
+- WeebCentral starts returning 403/Cloudflare challenges to plain `fetch` → the reverse-engineered-endpoints approach is wrong for this site; fall back to headless-browser scraping or another site. Signal: `check:sources` fails on ≥2 endpoints for >1 day.
+- `scans-hot.planeptune.us` starts enforcing Referer/signed URLs → proxy with spoofed Referer (small) or source is dead (big).
+- Drizzle SQLite↔Postgres divergence forces schema forks → drop the "swap later" story, pick one.
+
+## 5. Alternatives rejected
+
+- **MangaDex-only** — live check: One Piece 6 EN chapters, JJK 3, Solo Leveling 24. Licensed EN titles are gutted. Kept as secondary adapter only.
+- **Headless-browser scraping** — 50–100× heavier per request; unnecessary today (no anti-bot observed). Fallback in §4.
+- **Next.js full-stack** — separate SPA + API matches atsu.moe's real architecture and keeps the adapter layer server-only and unit-testable.
+- **Postgres now** — Docker absent; unverifiable here. Drizzle keeps the swap cheap.
+- **Scrape atsu.moe itself** — private, auth-gated API; it's the target, not a source.
+
+## 6. State and irreversibility
+
+- [ ] No persistent writes — **local SQLite `apps/api/data/tsumaru.db` + migrations**; dev-only, gitignored, deletable.
+- [ ] No external calls — **read-only HTTP to weebcentral.com, planeptune.us, api.mangadex.org**. No mail/payments. ASSUMED (unconfirmed): WeebCentral tolerates our rate; we cap at 4 req/s with caching (lists 5 min, series 1 h, chapter pages 24 h).
+- [x] Fully revertible with `git revert` (code); DB file not tracked.
+
+Recovery: delete `apps/api/data/*.db`, rerun migrations. No production system involved.
+
+**Heavy gate — needs your explicit OK before build:** (a) scraping WeebCentral is your call and carries ToS/copyright risk for any public deployment; (b) passwords stored locally (argon2id).
+
+## 7. Out of scope (v1)
+
+Forums/community, groups, friends/followers, notifications, badges/leaderboard, downloads/offline, Discord/Google/AniList OAuth, MangaBaka sync, email verification/password reset, admin/mod tools, premium, novels, adult-mode filtering (WeebCentral content shown as-is), PWA/service worker, Postgres verification, deployment config, i18n. Mobile gets basic responsiveness only.
+
+---
+
+## Deviations
+<!-- Filled during build -->
+
+## Known gaps
+<!-- Filled at close -->
