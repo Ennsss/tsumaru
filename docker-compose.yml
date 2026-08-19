@@ -1,0 +1,15 @@
+# Postgres for a later SQLite -> Postgres swap (spec 0: shipped but UNVERIFIED - Docker not installed on the dev machine).
+# Usage: docker compose up -d, then set DATABASE_URL accordingly and port the Drizzle config to the pg driver.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tsumaru
+      POSTGRES_PASSWORD: tsumaru
+      POSTGRES_DB: tsumaru
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

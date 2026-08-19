@@ -1,6 +1,6 @@
 # SPEC: Tsumaru — full-stack Atsumaru (atsu.moe) clone
 
-STATUS: approved
+STATUS: implemented
 BUCKET: heavy (auth + persistent user data + third-party scraping)
 DATE: 2026-08-20
 
@@ -123,7 +123,20 @@ Forums/community, groups, friends/followers, notifications, badges/leaderboard, 
 ---
 
 ## Deviations
-<!-- Filled during build -->
+
+- **Root tsconfig/scaffold replaced** by npm workspaces (`apps/api`, `apps/web`) as planned; the hello-world scaffold from the first session was deleted.
+- **MangaDex page-URL cache TTL** cut from 24 h to 10 min: at-home image URLs expire (~15 min), a 24 h cache would serve dead links.
+- **Playwright user agent** pinned to a normal Chrome UA: planeptune.us (Cloudflare) serves challenges to the default `HeadlessChrome` UA, which Chromium's ORB then blocks (`ERR_BLOCKED_BY_ORB`). Real browsers are unaffected - verified images load with a standard UA. This is adjacent to disconfirming-result 2 but is a headless-only artifact, not hotlink protection; `IMAGE_PROXY=1` remains the fallback.
+- **Vite 8 binds IPv6-only** by default on this machine; `server.host: true` + explicit `127.0.0.1` proxy target.
+- **Tailwind v4** cannot `@apply` custom classes; button/input utilities are plain CSS on the theme variables.
+- **check:sources** falls back to the trending title when the searched title has no readable chapters (MangaDex licensed-title gutting - the exact reason WeebCentral is primary).
 
 ## Known gaps
-<!-- Filled at close -->
+
+- **Postgres path unverified** (Docker absent). `docker-compose.yml` shipped; the Drizzle schema avoids SQLite-only types, but the swap needs the pg driver + a migration regen.
+- **MangaDex reader labels**: chapters without numbers ("Oneshot") get weaker prev/next ordering.
+- **Comment rate limit is in-memory** - resets on API restart, not shared across instances.
+- **Adult content unfiltered** (spec 7): WeebCentral results shown as-is.
+- **Visual fidelity** verified by eyeball on home/series/reader only; mobile is basic-responsive, not polished.
+- **WeebCentral sustained-rate behaviour unknown**; limiter is 4 req/s + caching, untested under load.
+- **Not verified**: gallery-scale pagination edge cases (page > available), non-Latin search terms.
