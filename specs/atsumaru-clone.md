@@ -131,6 +131,7 @@ Supersedes the "on-demand only" catalogue decision. Hybrid model:
 - `/api/search` and `/api/browse/popular|most-followed|recently-added` serve from the local catalog when populated (title LIKE search ranked by popularity, tag/status/type filters, recently-added = ULID id desc); they fall back to live scraping when the catalog is empty or the sort needs live data (updated). MangaDex queries stay live.
 - Done-condition: with the crawl complete, `/api/catalog/status` reports >10,000 series; search for "one piece" returns One Piece from the DB with WeebCentral unreachable (cache cleared); vitest covers crawler upsert + local search; the e2e smoke still passes.
 - Rollback: `DELETE FROM catalog` (or drop the table) restores pure on-demand behaviour.
+- **VERIFIED 2026-08-20**: real crawl stored 10,650 series (666 pages, 886 s, both rank passes complete); `/api/catalog/status` reports them; with `source_cache` cleared, search/browse answered from the DB in <100 ms server-side; 37/37 vitest, e2e smoke 1 passed.
 
 ## Deviations
 
