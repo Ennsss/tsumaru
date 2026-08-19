@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "check:sources": "tsx src/sources/check.ts"
+    "check:sources": "tsx src/sources/check.ts",
+    "crawl": "tsx src/catalog/crawl-cli.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.1",

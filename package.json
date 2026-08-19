@@ -11,7 +11,8 @@
     "test": "npm test -w apps/api",
     "test:e2e": "playwright test",
     "check:sources": "npm run check:sources -w apps/api",
-    "db:migrate": "npm run db:migrate -w apps/api"
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "crawl": "npm run crawl -w apps/api"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

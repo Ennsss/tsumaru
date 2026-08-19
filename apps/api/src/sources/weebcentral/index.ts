@@ -44,6 +44,12 @@ export class WeebCentralSource implements Source {
     return { items, page, hasMore: items.length === PAGE_SIZE };
   }
 
+  /** Uncached raw index page for the catalog crawler. */
+  async indexPage(offset: number, sort: "Popularity" | "Subscribers"): Promise<MangaSummary[]> {
+    const sp = new URLSearchParams({ limit: "32", offset: String(offset), text: "", sort, order: "Descending", official: "Any", display_mode: "Full Display" });
+    return parseSearchResults(await this.get(`/search/data?${sp}`));
+  }
+
   trending(page = 1): Promise<Page<MangaSummary>> {
     // hot-series is a single unpaged list
     return this.cache.get(this.key("trending"), TTL.list, async () => {

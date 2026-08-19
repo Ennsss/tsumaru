@@ -122,6 +122,16 @@ Forums/community, groups, friends/followers, notifications, badges/leaderboard, 
 
 ---
 
+## Amendment A — catalog crawl (2026-08-20, user-requested upgrade)
+
+Supersedes the "on-demand only" catalogue decision. Hybrid model:
+
+- New `catalog` table (per source): id pair, title, cover, year, status, type, authors/tags (joined text), official/adult flags, `popularityRank`, `followersRank`, `crawledAt`. ~10,650 WeebCentral rows (measured 2026-08-20); chapters/pages/trending/recently-updated stay live.
+- Crawler pages `/search/data` (32/page) twice - sort=Popularity then sort=Subscribers - recording rank; ~670 requests at 4 req/s, ~3 min. `npm run crawl` manual; API auto-crawls in the background on boot when the catalog is empty or older than 24 h. `GET /api/catalog/status`, `POST /api/catalog/crawl`.
+- `/api/search` and `/api/browse/popular|most-followed|recently-added` serve from the local catalog when populated (title LIKE search ranked by popularity, tag/status/type filters, recently-added = ULID id desc); they fall back to live scraping when the catalog is empty or the sort needs live data (updated). MangaDex queries stay live.
+- Done-condition: with the crawl complete, `/api/catalog/status` reports >10,000 series; search for "one piece" returns One Piece from the DB with WeebCentral unreachable (cache cleared); vitest covers crawler upsert + local search; the e2e smoke still passes.
+- Rollback: `DELETE FROM catalog` (or drop the table) restores pure on-demand behaviour.
+
 ## Deviations
 
 - **Root tsconfig/scaffold replaced** by npm workspaces (`apps/api`, `apps/web`) as planned; the hello-world scaffold from the first session was deleted.

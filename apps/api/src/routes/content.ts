@@ -5,6 +5,8 @@ import type { SourceRegistry } from "../sources/registry.js";
 import { SourceError, type SearchFilters } from "../sources/types.js";
 import { readingProgress } from "../db/schema.js";
 import { fetchRaw } from "../sources/http.js";
+import { catalogCanServe, searchCatalog } from "../catalog/search.js";
+import { CRAWL_STALE_MS, catalogStatus, crawlCatalog } from "../catalog/crawler.js";
 
 const METRICS = ["trending", "popular", "most-followed", "recently-updated", "recently-added"] as const;
 type Metric = (typeof METRICS)[number];
@@ -28,10 +30,24 @@ export function contentRoutes(reg: SourceRegistry) {
     return c.json({ source: s.id, trending: val(0), popular: val(1), recentlyUpdated: val(2), recentlyAdded: val(3), continueReading, errors });
   });
 
+  /** Serve from the crawled catalog when it has rows for this source (Amendment A); live otherwise. */
+  const localFirst = (c: any, s: any, f: Parameters<typeof searchCatalog>[2], page: number) => {
+    if (catalogCanServe(f) && catalogStatus(c.get("db"), s.id).count > 0) {
+      return searchCatalog(c.get("db"), s.id, f, page);
+    }
+    return null;
+  };
+
   r.get("/browse/:metric", async (c) => {
     const metric = c.req.param("metric") as Metric;
     if (!METRICS.includes(metric)) return c.json({ error: "unknown metric" }, 404);
     const s = sourceOf(c); const page = pageOf(c);
+    const sortFor: Partial<Record<Metric, "popularity" | "followers" | "added">> = { "popular": "popularity", "most-followed": "followers", "recently-added": "added" };
+    const localSort = sortFor[metric];
+    if (localSort) {
+      const local = localFirst(c, s, { sort: localSort }, page);
+      if (local) return c.json(local);
+    }
     const fn = { "trending": s.trending, "popular": s.popular, "most-followed": s.mostFollowed, "recently-updated": s.recentlyUpdated, "recently-added": s.recentlyAdded }[metric];
     return c.json(await fn.call(s, page));
   });
@@ -46,7 +62,30 @@ export function contentRoutes(reg: SourceRegistry) {
       type: c.req.query("type") || undefined,
       sort: (c.req.query("sort") as SearchFilters["sort"]) || undefined,
     };
+    const local = localFirst(c, s, f, page);
+    if (local) return c.json(local);
     return c.json(await s.search(f, page));
+  });
+
+  r.get("/catalog/status", (c) => {
+    const out = reg.sources.filter((s) => s.indexPage).map((s) => ({ sourceId: s.id, ...catalogStatus(c.get("db"), s.id), staleMs: CRAWL_STALE_MS }));
+    return c.json({ catalogs: out, crawling: crawling.size ? [...crawling] : [] });
+  });
+
+  const crawling = new Set<string>();
+  const startCrawl = (c: any, s: any) => {
+    if (!s.indexPage || crawling.has(s.id)) return false;
+    crawling.add(s.id);
+    crawlCatalog(c.get("db"), s.id, s.indexPage.bind(s), (m) => console.log(m))
+      .catch((e) => console.error(`catalog crawl [${s.id}] failed:`, e?.message ?? e))
+      .finally(() => crawling.delete(s.id));
+    return true;
+  };
+  r.post("/catalog/crawl", (c) => {
+    const s = sourceOf(c);
+    if (!s.indexPage) return c.json({ error: `source '${s.id}' has no crawlable index` }, 400);
+    const started = startCrawl(c, s);
+    return c.json({ started, alreadyRunning: !started }, started ? 202 : 200);
   });
 
   r.get("/search/quick", async (c) => {

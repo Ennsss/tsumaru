@@ -74,6 +74,8 @@ export interface Source {
   manga(id: string): Promise<MangaDetail>;
   chapters(mangaId: string): Promise<Chapter[]>;
   pages(chapterId: string): Promise<ChapterPages>;
+  /** Uncached raw catalog index page, for the crawler. Optional per source. */
+  indexPage?(offset: number, sort: "Popularity" | "Subscribers"): Promise<MangaSummary[]>;
 }
 
 export class SourceError extends Error {

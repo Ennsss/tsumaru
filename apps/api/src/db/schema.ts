@@ -88,3 +88,24 @@ export const sourceCache = sqliteTable("source_cache", {
   value: text("value").notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
+
+export const catalog = sqliteTable("catalog", {
+  sourceId: text("source_id").notNull(),
+  mangaId: text("manga_id").notNull(),
+  title: text("title").notNull(),
+  cover: text("cover"),
+  year: integer("year"),
+  status: text("status"),
+  type: text("type"),
+  authors: text("authors").notNull().default(""), // "|"-joined
+  tags: text("tags").notNull().default(""),       // "|"-joined, leading+trailing "|"
+  official: integer("official").notNull().default(0),
+  popularityRank: integer("popularity_rank"),
+  followersRank: integer("followers_rank"),
+  crawledAt: integer("crawled_at").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.sourceId, t.mangaId] }),
+  index("catalog_pop_idx").on(t.sourceId, t.popularityRank),
+  index("catalog_followers_idx").on(t.sourceId, t.followersRank),
+  index("catalog_title_idx").on(t.sourceId, t.title),
+]);
