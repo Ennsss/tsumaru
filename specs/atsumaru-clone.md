@@ -27,12 +27,26 @@ DATE: 2026-08-20
 | Chapters | `GET /series/{id}/full-chapter-list` (One Piece → 1190) |
 | Pages | `GET /chapters/{id}/images?is_prev=False&current_page=1&reading_style=long_strip` + `HX-Request: true` → `<img src>` on `scans-hot.planeptune.us` (200 with or without Referer) |
 
+### Decisions from the grill round (2026-08-20)
+
+| Topic | Decision |
+|---|---|
+| Catalogue | On-demand fetch from WeebCentral through a cache (no background crawl). Home/browse/search are WeebCentral's endpoints; their outage → error state. |
+| Identity | Manga keyed by `(sourceId, mangaId)`; no cross-source merging. Bookmarks/history/lists/comments all reference that pair. |
+| Images | Browser loads pages straight from the source CDN; `/api/img?u=` proxy exists behind `IMAGE_PROXY=1` fallback flag. |
+| "Top Rated" | Dropped. Tab is **Most Followed** (`sort=Subscribers`). Browse tabs: trending, popular, most-followed, recently-updated, recently-added. |
+| Progress | `reading_progress(user, source, manga, chapter, page, updatedAt)` upserted on page change. Chapter is *read* at its last page or when the next chapter opens. **Continue Reading** = per-series latest progress, newest first, deep-linking to chapter+page. **History** = every chapter opened, newest first. |
+| Accounts | Register with email + unique username (3–24 chars, `[a-z0-9_]`) + password (≥8). Username shown on comments/lists. |
+| Reader | Long-strip + paged modes; ←/→/space nav; preload next 3 pages; auto-advance prompt at last page; fit-width/fit-height/original zoom persisted in localStorage. |
+| Comments | Flat list newest-first; post + delete own; 1 post / 10 s per user; ≤2000 chars; no edit/report/admin. |
+| Dev UX | `npm run dev` starts API (3001) + web (5173, proxies `/api`) via `concurrently`. |
+
 ## 1. Done-condition
 
 All true on a fresh clone with `npm install && npm run dev`:
 
 1. `http://localhost:5173/` shows Home with rows **Trending**, **Popular**, **Recently Updated**, **Recently Added**, each filled with real WeebCentral series cards (cover, title, latest chapter). Logged-in users with progress also see **Continue Reading**.
-2. `/browse/trending|popular|recently-updated|recently-added|top-rated` paginated grids; `/search?q=one piece` returns WeebCentral results; filters: genre, status, sort.
+2. `/browse/trending|popular|most-followed|recently-updated|recently-added` paginated grids; `/search?q=one piece` returns WeebCentral results; filters: genre, status, sort.
 3. `/manga/:sourceId/:mangaId` shows cover, title, alt titles, author, status, tags, description, bookmark button, full chapter list (One Piece → ≥1000 chapters), comments.
 4. `/read/:sourceId/:chapterId` renders all page images of the chapter (proxied through our API), long-strip and paged modes, prev/next chapter, progress saved on page change when logged in.
 5. `/login`, `/register`: a logged-out user hitting `/bookmarks`, `/history`, `/lists` is redirected to `/login?next=…` and lands back after login; session survives reload and server restart.
