@@ -7,9 +7,9 @@ import { SourceError, type Source } from "./types.js";
 export class SourceRegistry {
   readonly sources: Source[];
   readonly cache: SourceCacheStore;
-  constructor(db: Db | null) {
+  constructor(db: Db | null, factory?: (cache: SourceCacheStore) => Source[]) {
     this.cache = new SourceCacheStore(db);
-    this.sources = [new WeebCentralSource(this.cache), new MangaDexSource(this.cache)];
+    this.sources = factory ? factory(this.cache) : [new WeebCentralSource(this.cache), new MangaDexSource(this.cache)];
   }
   get primary() { return this.sources[0]; }
   get(id: string): Source {
