@@ -1,6 +1,6 @@
 # SPEC: Tsumaru — full-stack Atsumaru (atsu.moe) clone
 
-STATUS: draft
+STATUS: approved
 BUCKET: heavy (auth + persistent user data + third-party scraping)
 DATE: 2026-08-20
 
