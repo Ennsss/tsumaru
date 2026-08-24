@@ -2,6 +2,7 @@ node_modules/
 dist/
 *.log
 .env
+.env.production
 apps/api/data/*.db*
 test-results/
 playwright-report/

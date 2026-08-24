@@ -5,10 +5,18 @@ import { SourceRegistry } from "./sources/registry.js";
 import { CRAWL_STALE_MS, catalogStatus, crawlCatalog } from "./catalog/crawler.js";
 
 const port = Number(process.env.PORT ?? 3001);
+const hostname = process.env.HOST ?? "0.0.0.0";
 const db = createDb();
 const registry = new SourceRegistry(db);
 const app = createApp(db, { log: true, registry });
-serve({ fetch: app.fetch, port }, () => console.log(`api listening on http://localhost:${port}`));
+const server = serve({ fetch: app.fetch, port, hostname }, () => console.log(`api listening on http://${hostname}:${port}`));
+
+const shutdown = (signal: string) => {
+  console.log(`${signal} received, shutting down`);
+  server.close(() => process.exit(0));
+};
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));
 
 // Amendment A: background-crawl the catalog on boot when empty or stale (>24 h). Disable with CATALOG_AUTOCRAWL=0.
 if (process.env.CATALOG_AUTOCRAWL !== "0") {

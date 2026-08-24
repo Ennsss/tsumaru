@@ -26,3 +26,10 @@ WeebCentral is down; trending, recently-updated, chapters, and pages stay live. 
 `GET /api/catalog/status`; manual trigger: `POST /api/catalog/crawl`.
 
 Spec and decisions: `specs/atsumaru-clone.md`.
+
+## Deploy
+
+The production stack serves the React app and API from one container, persists
+SQLite in a Docker volume, creates daily backups, and publishes through a
+Cloudflare Tunnel. See [DEPLOYMENT.md](DEPLOYMENT.md) for the free Oracle Cloud
+setup and automatic GitHub deployment.
