@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createDb } from "../src/db/client.js";
 import { createApp } from "../src/app.js";
+import type { AppOptions } from "../src/app.js";
 import { SourceRegistry } from "../src/sources/registry.js";
 import { SourceError, type Source } from "../src/sources/types.js";
 import { parseChapterList, parseChapterPage, parseLatestUpdates, parseNameList, parsePages, parseQuickSearch, parseSearchResults, parseSeries } from "../src/sources/weebcentral/parse.js";
@@ -36,11 +37,11 @@ export function fixtureSource(id = "weebcentral"): Source & { down: boolean } {
   return src;
 }
 
-export function testApp() {
+export function testApp(options: AppOptions = {}) {
   const db = createDb(":memory:");
   const source = fixtureSource();
   const registry = new SourceRegistry(db, () => [source]);
-  const app = createApp(db, { registry });
+  const app = createApp(db, { registry, ...options });
   const jar = new Map<string, string>();
   async function req(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     const h: Record<string, string> = { ...headers };
@@ -56,7 +57,7 @@ export function testApp() {
     const text = await res.text();
     let json: any = null;
     try { json = JSON.parse(text); } catch { /* non-json */ }
-    return { status: res.status, json, text };
+    return { status: res.status, json, text, headers: res.headers };
   }
   return { db, app, req, jar, source, registry };
 }

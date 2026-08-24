@@ -14,7 +14,10 @@ const registerSchema = z.object({
   username: z.string().regex(/^[a-z0-9_]{3,24}$/, "username must be 3-24 chars: a-z 0-9 _"),
   password: z.string().min(8, "password must be at least 8 chars").max(200),
 });
-const loginSchema = z.object({ email: z.string().transform((s) => s.toLowerCase()), password: z.string() });
+const loginSchema = z.object({
+  email: z.string().email().max(254).transform((s) => s.toLowerCase()),
+  password: z.string().min(1).max(200),
+});
 
 export const authRoutes = new Hono<Env>();
 

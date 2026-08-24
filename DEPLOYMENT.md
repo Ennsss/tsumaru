@@ -56,6 +56,10 @@ nano /opt/tsumaru/.env.production
 
 Replace the placeholder value of `CLOUDFLARE_TUNNEL_TOKEN`, save, and deploy:
 
+Also set `PUBLIC_ORIGIN` to the exact public URL, such as
+`https://read.yourdomain.com`. This makes the API reject browser writes from any
+other origin.
+
 ```bash
 cd /opt/tsumaru
 bash scripts/deploy.sh

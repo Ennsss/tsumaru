@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { resolve } from "node:path";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -15,17 +16,20 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "npm run dev -w apps/api",
+      command: "node node_modules/tsx/dist/cli.mjs apps/api/src/index.ts",
       url: "http://127.0.0.1:3001/api/health",
       reuseExistingServer: true,
-      timeout: 30_000,
-      env: { DATABASE_URL: "./data/e2e.db" },
+      timeout: 60_000,
+      env: {
+        DATABASE_URL: resolve("apps/api/data/e2e.db"),
+        CATALOG_AUTOCRAWL: "0",
+      },
     },
     {
-      command: "npm run dev -w apps/web",
+      command: "node node_modules/vite/bin/vite.js apps/web --host 127.0.0.1 --port 5173",
       url: "http://127.0.0.1:5173",
       reuseExistingServer: true,
-      timeout: 30_000,
+      timeout: 60_000,
     },
   ],
 });

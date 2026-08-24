@@ -10,6 +10,7 @@ import { contentRoutes } from "./routes/content.js";
 import { bookmarkRoutes, commentRoutes, historyRoutes, listRoutes, progressRoutes } from "./routes/user.js";
 import { SourceRegistry } from "./sources/registry.js";
 import { SourceError } from "./sources/types.js";
+import { appSecurityHeaders, mutationOriginGuard, rateLimit, type RateLimitOptions } from "./security.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const isApiPath = (path: string) => path === "/api" || path.startsWith("/api/");
@@ -19,6 +20,10 @@ export interface AppOptions {
   registry?: SourceRegistry;
   /** Override the compiled SPA directory. Set false to disable static serving. */
   webRoot?: string | false;
+  authRateLimits?: {
+    login?: RateLimitOptions;
+    register?: RateLimitOptions;
+  };
 }
 
 export function createApp(db: Db, opts: AppOptions = {}) {
@@ -29,6 +34,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     : opts.webRoot ?? (process.env.NODE_ENV === "production" ? resolve(here, "../../web/dist") : undefined);
 
   if (opts.log) app.use(logger());
+  app.use("*", appSecurityHeaders());
 
   // Serve immutable frontend assets before auth/database middleware. Browser
   // routes that do not map to a file fall through to the SPA fallback below.
@@ -47,6 +53,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     });
   }
 
+  app.use("/api/*", mutationOriginGuard());
+  app.use("/api/auth/login", rateLimit(opts.authRateLimits?.login ?? { limit: 10, windowMs: 10 * 60_000 }));
+  app.use("/api/auth/register", rateLimit(opts.authRateLimits?.register ?? { limit: 5, windowMs: 60 * 60_000 }));
   app.use("/api/*", async (c, next) => { c.set("db", db); await next(); });
   app.use("/api/*", attachUser);
   app.get("/api/health", (c) => c.json({ ok: true }));

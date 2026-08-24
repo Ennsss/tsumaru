@@ -13,6 +13,7 @@ services:
       DATABASE_URL: /data/tsumaru.db
       CATALOG_AUTOCRAWL: ${CATALOG_AUTOCRAWL:-1}
       IMAGE_PROXY: ${IMAGE_PROXY:-0}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
     volumes:
       - tsumaru_data:/data
     ports:
